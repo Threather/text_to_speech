@@ -1189,12 +1189,46 @@
     hit.classList.add('now');
     lastWord = hit;
 
-    // Keep the live word in view without yanking the page around.
-    var r = hit.getBoundingClientRect(), rr = readerEl.getBoundingClientRect();
-    if (r.top < rr.top + 40 || r.bottom > rr.bottom - 40) {
-      readerEl.scrollTop += (r.top - rr.top) - readerEl.clientHeight / 2;
-    }
+    followWord(hit);
   }
+
+  // ── Follow-scroll ───────────────────────────────────────────────────
+  // #reader stopped being its own scroller in the redesign, so the old
+  // readerEl.scrollTop never moved anything and the only scrolling left was
+  // scrollIntoView('nearest') — which parks the live line at the bottom edge.
+  // The reading band keeps the spoken word about a third down the screen.
+  var BAND = 0.38, BAND_TOP = 0.18, BAND_BOT = 0.62;
+  var selfScroll = false, selfTimer = null;
+  var userHeld = false, userTimer = null;
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function scrollToBand(el) {
+    var r = el.getBoundingClientRect();
+    var delta = r.top - window.innerHeight * BAND;
+    if (Math.abs(delta) < 8) return;
+    selfScroll = true;
+    clearTimeout(selfTimer);
+    selfTimer = setTimeout(function () { selfScroll = false; }, 450);
+    window.scrollBy({ top: delta, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  // Only move when the word has drifted out of the band, so the page steps
+  // every few lines instead of twitching on every word.
+  function followWord(el) {
+    if (!el || userHeld) return;
+    var r = el.getBoundingClientRect();
+    if (r.top >= window.innerHeight * BAND_TOP && r.bottom <= window.innerHeight * BAND_BOT) return;
+    scrollToBand(el);
+  }
+
+  // Scrolling back to re-read suspends the follow; it resumes once you stop.
+  window.addEventListener('scroll', function () {
+    if (selfScroll) return;                  // our own smooth scroll, not the user
+    userHeld = true;
+    clearTimeout(userTimer);
+    userTimer = setTimeout(function () { userHeld = false; }, 2500);
+  }, { passive: true });
 
   function playUrl(url, cs) {
     return new Promise(function (resolve, reject) {
@@ -1402,7 +1436,10 @@
         var cs = chunkEls[idx];
         if (cs) {
           cs.classList.add('live');
-          cs.scrollIntoView({ block: 'nearest' });
+          // A new chunk is an explicit move, so place it in the band rather
+          // than scrolling the bare minimum to bring it on screen.
+          userHeld = false;
+          scrollToBand(cs);
         }
         return playUrl(url, cs);
       }).then(function () {
