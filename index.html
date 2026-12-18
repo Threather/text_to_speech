@@ -555,7 +555,53 @@
   //   Wavenet    older but still good
   //   Standard   robotic, largest free tier
   var VOICE_GROUPS = [
-    ['Chirp 3 HD — US', [
+    ['\u2014\u2014 FREE to 4M chars/month \u2014\u2014 WaveNet, US', [
+      ['en-US-Wavenet-D', 'Wavenet D \u2014 US male'],
+      ['en-US-Wavenet-J', 'Wavenet J \u2014 US male'],
+      ['en-US-Wavenet-A', 'Wavenet A \u2014 US male'],
+      ['en-US-Wavenet-B', 'Wavenet B \u2014 US male'],
+      ['en-US-Wavenet-I', 'Wavenet I \u2014 US male'],
+      ['en-US-Wavenet-C', 'Wavenet C \u2014 US female'],
+      ['en-US-Wavenet-E', 'Wavenet E \u2014 US female'],
+      ['en-US-Wavenet-F', 'Wavenet F \u2014 US female'],
+      ['en-US-Wavenet-G', 'Wavenet G \u2014 US female'],
+      ['en-US-Wavenet-H', 'Wavenet H \u2014 US female']
+    ]],
+    ['FREE \u2014 WaveNet, British', [
+      ['en-GB-Wavenet-B', 'Wavenet B \u2014 British male'],
+      ['en-GB-Wavenet-D', 'Wavenet D \u2014 British male'],
+      ['en-GB-Wavenet-A', 'Wavenet A \u2014 British female'],
+      ['en-GB-Wavenet-C', 'Wavenet C \u2014 British female'],
+      ['en-GB-Wavenet-F', 'Wavenet F \u2014 British female']
+    ]],
+    ['FREE \u2014 WaveNet, Australian', [
+      ['en-AU-Wavenet-B', 'Wavenet B \u2014 Australian male'],
+      ['en-AU-Wavenet-D', 'Wavenet D \u2014 Australian male'],
+      ['en-AU-Wavenet-A', 'Wavenet A \u2014 Australian female'],
+      ['en-AU-Wavenet-C', 'Wavenet C \u2014 Australian female']
+    ]],
+    ['FREE \u2014 WaveNet, Indian', [
+      ['en-IN-Wavenet-B', 'Wavenet B \u2014 Indian male'],
+      ['en-IN-Wavenet-C', 'Wavenet C \u2014 Indian male'],
+      ['en-IN-Wavenet-A', 'Wavenet A \u2014 Indian female'],
+      ['en-IN-Wavenet-D', 'Wavenet D \u2014 Indian female']
+    ]],
+    ['FREE to 4M \u2014 Standard (plainer, cheapest)', [
+      ['en-US-Standard-D', 'Standard D \u2014 US male'],
+      ['en-US-Standard-A', 'Standard A \u2014 US male'],
+      ['en-US-Standard-B', 'Standard B \u2014 US male'],
+      ['en-US-Standard-I', 'Standard I \u2014 US male'],
+      ['en-US-Standard-J', 'Standard J \u2014 US male'],
+      ['en-US-Standard-C', 'Standard C \u2014 US female'],
+      ['en-US-Standard-E', 'Standard E \u2014 US female'],
+      ['en-US-Standard-F', 'Standard F \u2014 US female'],
+      ['en-GB-Standard-B', 'Standard B \u2014 British male'],
+      ['en-GB-Standard-D', 'Standard D \u2014 British male'],
+      ['en-GB-Standard-A', 'Standard A \u2014 British female'],
+      ['en-AU-Standard-B', 'Standard B \u2014 Australian male'],
+      ['en-AU-Standard-D', 'Standard D \u2014 Australian male']
+    ]],
+    ['PAID over 1M — $30/M — Chirp 3 HD, US', [
       ['en-US-Chirp3-HD-Achernar',      'Achernar'],
       ['en-US-Chirp3-HD-Achird',        'Achird'],
       ['en-US-Chirp3-HD-Algenib',       'Algenib'],
@@ -587,7 +633,7 @@
       ['en-US-Chirp3-HD-Zephyr',        'Zephyr'],
       ['en-US-Chirp3-HD-Zubenelgenubi', 'Zubenelgenubi']
     ]],
-    ['Chirp 3 HD — British', [
+    ['PAID — Chirp 3 HD, British', [
       ['en-GB-Chirp3-HD-Achernar',      'Achernar'],
       ['en-GB-Chirp3-HD-Achird',        'Achird'],
       ['en-GB-Chirp3-HD-Algenib',       'Algenib'],
@@ -619,7 +665,7 @@
       ['en-GB-Chirp3-HD-Zephyr',        'Zephyr'],
       ['en-GB-Chirp3-HD-Zubenelgenubi', 'Zubenelgenubi']
     ]],
-    ['Chirp 3 HD — Australian', [
+    ['PAID — Chirp 3 HD, Australian', [
       ['en-AU-Chirp3-HD-Achernar',      'Achernar'],
       ['en-AU-Chirp3-HD-Achird',        'Achird'],
       ['en-AU-Chirp3-HD-Algenib',       'Algenib'],
@@ -651,7 +697,7 @@
       ['en-AU-Chirp3-HD-Zephyr',        'Zephyr'],
       ['en-AU-Chirp3-HD-Zubenelgenubi', 'Zubenelgenubi']
     ]],
-    ['Chirp 3 HD — Indian', [
+    ['PAID — Chirp 3 HD, Indian', [
       ['en-IN-Chirp3-HD-Achernar',      'Achernar'],
       ['en-IN-Chirp3-HD-Achird',        'Achird'],
       ['en-IN-Chirp3-HD-Algenib',       'Algenib'],
@@ -683,7 +729,7 @@
       ['en-IN-Chirp3-HD-Zephyr',        'Zephyr'],
       ['en-IN-Chirp3-HD-Zubenelgenubi', 'Zubenelgenubi']
     ]],
-    ['Neural2 — recommended', [
+    ['PAID over 1M — $16/M — Neural2', [
       ['en-US-Neural2-D', 'Neural D — US male'],
       ['en-US-Neural2-A', 'Neural A — US male'],
       ['en-US-Neural2-I', 'Neural I — US male'],
@@ -707,13 +753,13 @@
       ['en-IN-Neural2-A', 'Neural A — Indian female'],
       ['en-IN-Neural2-D', 'Neural D — Indian female']
     ]],
-    ['Studio — narration (pricier)', [
+    ['PAID over 1M — $160/M — Studio', [
       ['en-US-Studio-Q', 'Studio Q — US male'],
       ['en-US-Studio-O', 'Studio O — US female'],
       ['en-GB-Studio-B', 'Studio B — British male'],
       ['en-GB-Studio-C', 'Studio C — British female']
     ]],
-    ['News / Polyglot', [
+    ['PAID over 1M — News / Polyglot', [
       ['en-US-News-N',     'News N — US male'],
       ['en-US-News-K',     'News K — US female'],
       ['en-US-News-L',     'News L — US female'],
@@ -721,7 +767,7 @@
       ['en-GB-News-J',     'News J — British male'],
       ['en-GB-News-K',     'News K — British female']
     ]],
-    ['WaveNet', [
+    ['WaveNet — see the free groups above', [
       ['en-US-Wavenet-D', 'Wavenet D — US male'],
       ['en-US-Wavenet-B', 'Wavenet B — US male'],
       ['en-US-Wavenet-J', 'Wavenet J — US male'],
@@ -743,7 +789,7 @@
       ['kokoro:af_bella',   'Bella — American female'],
       ['kokoro:bf_emma',    'Emma — British female']
     ]],
-    ['Standard — cheapest', [
+    ['Standard — see the free group above', [
       ['en-US-Standard-D', 'Standard D — US male'],
       ['en-US-Standard-B', 'Standard B — US male'],
       ['en-US-Standard-C', 'Standard C — US female'],
@@ -755,7 +801,7 @@
 
   // The first chunk is deliberately small so playback starts fast; later chunks are
   // bigger because they're fetched while earlier audio is still playing.
-  var DEFAULT_VOICE = 'en-US-Chirp3-HD-Algieba';
+  var DEFAULT_VOICE = 'en-US-Wavenet-D';
 
   var FIRST_CHUNK = 220;
   var CHUNK = 700;
