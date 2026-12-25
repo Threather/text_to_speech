@@ -825,7 +825,7 @@
       ['en-AU-Wavenet-B', 'Wavenet B — Australian male'],
       ['en-AU-Wavenet-C', 'Wavenet C — Australian female']
     ]],
-    ['In-browser — no server, 86MB first use', [
+    ['FREE, no limit — Kokoro, runs on your computer', [
       ['kokoro:am_michael', 'Michael — American male'],
       ['kokoro:am_adam',    'Adam — American male'],
       ['kokoro:am_liam',    'Liam — American male (Kokoro)'],
@@ -853,6 +853,13 @@
   var FIRST_CHUNK = 220;
   var CHUNK = 700;
   var LOOKAHEAD = 2;        // chunks fetched ahead of what's playing
+
+  // Kokoro silently drops anything past ~500 phonemes, and here it's this
+  // computer doing the work, so it gets shorter pieces. A single sentence can
+  // run to twice the limit, which still fits.
+  var KOKORO_FIRST = 90;
+  var KOKORO_CHUNK = 200;
+  function isKokoro() { return voiceEl.value.indexOf('kokoro:') === 0; }
 
   var $ = function (id) { return document.getElementById(id); };
   var textEl = $('text'), voiceEl = $('voice'), statusEl = $('status'), errEl = $('error');
@@ -1026,7 +1033,8 @@
   // Split into chunks without ever merging across a paragraph break. Each chunk
   // carries the paragraph it belongs to, so the reader can lay them out as
   // paragraphs and the voice gets a natural pause at every break.
-  function chunkText(t) {
+  function chunkText(t, first, rest) {
+    first = first || FIRST_CHUNK; rest = rest || CHUNK;
     var paras = t.split(/\n\s*\n/);
     var out = [];
 
@@ -1038,9 +1046,9 @@
       var buf = '';
       // Only the very first chunk of the whole text needs to be small — that's
       // the one the listener is waiting on.
-      var limit = out.length ? CHUNK : FIRST_CHUNK;
+      var limit = out.length ? rest : first;
 
-      var push = function (txt) { out.push({ text: txt, para: pi }); limit = CHUNK; };
+      var push = function (txt) { out.push({ text: txt, para: pi }); limit = rest; };
 
       for (var i = 0; i < sentences.length; i++) {
         var sn = sentences[i].trim();
@@ -1457,39 +1465,74 @@
     });
   }
 
-  // Kokoro runs in the browser. The model is ~86MB, so it's only fetched the
-  // first time someone actually picks one of those voices.
+  // Kokoro runs in the browser, and the model is only fetched the first time
+  // someone actually picks one of those voices.
+  //
+  // On a desktop with WebGPU it runs on the graphics card: a 326MB download, but
+  // faster than real time even on integrated graphics. The 86MB processor build
+  // is slower than real time, so it's only the fallback.
   var kokoro = null;
+
+  function canUseGpu() {
+    var phone = /iPhone|iPad|Android/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (phone || !navigator.gpu) return Promise.resolve(false);
+    return navigator.gpu.requestAdapter()
+      .then(function (a) { return !!a && !(a.info && a.info.isFallbackAdapter); })
+      .catch(function () { return false; });
+  }
+
   function loadKokoro() {
     if (kokoro) return kokoro;
-    say('Downloading voice model… (one time, ~86MB)');
+    say('Loading voice model…');
     progress(0);
-    kokoro = import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm')
-      .then(function (m) {
-        return m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-          dtype: 'q8',
-          device: 'wasm',
-          progress_callback: function (p) {
-            if (p.status === 'progress' && p.total) {
-              var pct = (p.loaded / p.total) * 100;
-              progress(pct);
-              say('Downloading voice model… ' + Math.round(pct) + '% (one time only)');
-            }
-          }
-        });
-      })
-      .catch(function (e) { kokoro = null; throw e; });
+
+    function build(m, gpu) {
+      return m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
+        dtype: gpu ? 'fp32' : 'q8',
+        device: gpu ? 'webgpu' : 'wasm',
+        progress_callback: function (p) {
+          if (p.status !== 'progress' || !(p.total > 1e6)) return;
+          var pct = (p.loaded / p.total) * 100;
+          progress(pct);
+          say('Loading voice model… ' + Math.round(pct) + '% of ' +
+            Math.round(p.total / 1e6) + 'MB (downloads once)');
+        }
+      });
+    }
+
+    kokoro = Promise.all([
+      import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'),
+      canUseGpu()
+    ]).then(function (r) {
+      if (!r[1]) return build(r[0], false);
+      return build(r[0], true).catch(function () { return build(r[0], false); });
+    }).then(function (tts) {
+      say('Generating…');
+      progress(null);
+      return tts;
+    }).catch(function (e) { kokoro = null; throw e; });
     return kokoro;
   }
 
   function kokoroChunk(text) {
+    var opts = { voice: voiceEl.value.slice(7), speed: +rate.value };   // strip "kokoro:"
+    // Normally one piece already. Longer only if the voice was switched to
+    // Kokoro partway through text that was split for Google.
+    var parts = chunkText(text, KOKORO_CHUNK, KOKORO_CHUNK);
     return loadKokoro().then(function (tts) {
-      progress(null);
-      return tts.generate(text, {
-        voice: voiceEl.value.slice(7),        // strip the "kokoro:" prefix
-        speed: +rate.value
-      });
-    }).then(function (audio) {
+      var made = [];
+      return parts.reduce(function (p, part) {
+        return p.then(function () { return tts.generate(part.text, opts); })
+                .then(function (a) { made.push(a); });
+      }, Promise.resolve()).then(function () { return made; });
+    }).then(function (made) {
+      var audio = made[0];
+      if (made.length > 1) {
+        var all = new Float32Array(made.reduce(function (n, a) { return n + a.audio.length; }, 0)), at = 0;
+        made.forEach(function (a) { all.set(a.audio, at); at += a.audio.length; });
+        audio.audio = all;
+      }
       var u = URL.createObjectURL(audio.toBlob());
       urls.push(u);
       return u;
@@ -1526,7 +1569,7 @@
   }
 
   function fetchChunk(text) {
-    if (voiceEl.value.indexOf('kokoro:') === 0) return kokoroChunk(text);
+    if (isKokoro()) return kokoroChunk(text);
 
     return fetch(WORKER_URL, {
       method: 'POST',
@@ -1575,7 +1618,7 @@
 
     if (!useWorker) { running = true; busy(true); return speakLocal(text); }
 
-    curChunks = chunkText(text);
+    curChunks = isKokoro() ? chunkText(text, KOKORO_FIRST, KOKORO_CHUNK) : chunkText(text);
     curLabel = voiceEl.options[voiceEl.selectedIndex].textContent;
     curQueue = [];
 
