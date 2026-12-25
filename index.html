@@ -286,7 +286,40 @@
     border:1px solid var(--rule-strong); border-radius:var(--r-chip);
     font:500 13px/1 var(--font-ui);
   }
-  #voice:hover{color:var(--ink); border-color:var(--ink-3)}
+  #voice{display:none}
+  #voiceBtn{
+    display:inline-flex; align-items:center; gap:var(--s-2);
+    height:var(--h-chip); max-width:210px; padding:0 var(--s-3);
+    color:var(--ink-2); border:1px solid var(--rule-strong); border-radius:var(--r-chip);
+    font:500 13px/1.2 var(--font-ui);
+  }
+  #voiceBtn span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #voiceBtn:hover,#voiceBtn[aria-expanded="true"]{color:var(--ink); border-color:var(--ink-3)}
+
+  /* Voice picker: type to filter. Sits above the dock on desktop, and at the
+     top on phones so the keyboard can't cover it. */
+  .vpick{
+    position:fixed; bottom:calc(var(--bar-dock) + var(--s-2)); left:var(--s-5); z-index:60;
+    width:min(380px, calc(100vw - var(--s-5) * 2));
+    background:var(--surface-2); border:1px solid var(--rule-strong);
+    border-radius:var(--r-field); padding:var(--s-3);
+    box-shadow:var(--dock-shadow);
+  }
+  .vpick input{
+    width:100%; height:var(--h-row); padding:0 var(--s-3);
+    background:var(--page); color:var(--ink);
+    border:1px solid var(--rule-strong); border-radius:var(--r-chip);
+    font:400 16px/1 var(--font-ui);
+  }
+  .vpick-list{margin-top:var(--s-2); max-height:min(420px, 52vh); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--rule-strong) transparent}
+  .vpick-group{padding:var(--s-3) var(--s-2) var(--s-1); font-size:11px; font-weight:600; color:var(--ink-3)}
+  .vpick-opt{
+    padding:10px var(--s-2); border-radius:var(--r-chip); cursor:pointer;
+    font-size:13px; font-weight:500; color:var(--ink-2);
+  }
+  .vpick-opt.active{background:var(--surface-3); color:var(--ink)}
+  .vpick-opt[aria-selected="true"]{color:var(--ember)}
+  .vpick-none{padding:var(--s-4) var(--s-2); color:var(--ink-3)}
   .speedwrap{display:inline-flex; align-items:center; gap:var(--s-2); font-size:13px; color:var(--ink-3)}
   #rate,#pitch{width:96px; height:20px; accent-color:var(--ember)}
   #rateVal,#pitchVal{font-variant-numeric:tabular-nums; color:var(--ink-2); font-weight:500}
@@ -309,7 +342,12 @@
     #text{font-size:18px; padding:var(--s-3) var(--s-4)}
     .spine{left:6px; width:20px}
     .dock{padding:0 var(--s-3) env(safe-area-inset-bottom); gap:var(--s-2)}
-    #voice{max-width:116px}
+    #voiceBtn{max-width:116px}
+    .vpick{
+      top:calc(var(--s-3) + env(safe-area-inset-top)); bottom:auto;
+      left:var(--s-3); right:var(--s-3); width:auto;
+    }
+    .vpick-list{max-height:34vh}
     .speedwrap #rate{width:64px}
     .dock #status{display:none}
   }
@@ -520,12 +558,20 @@
     <span id="rateVal">1.0</span>×
   </span>
   <select id="voice" aria-label="Voice"></select>
+  <button id="voiceBtn" type="button" aria-haspopup="listbox" aria-expanded="false"><span id="voiceName">Voice</span></button>
   <span class="pitchwrap">
     <input type="range" id="pitch" min="-10" max="10" step="1" value="0" aria-label="Pitch">
     <span id="pitchVal">0</span>
   </span>
   <span class="spacer"><span id="status">Ready.</span></span>
 </footer>
+
+<div class="vpick hide" id="voicePick">
+  <input id="voiceSearch" type="text" placeholder="Search voices" role="combobox"
+    aria-label="Search voices" aria-controls="voiceList" aria-expanded="true" aria-autocomplete="list"
+    autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="vpick-list" id="voiceList" role="listbox" aria-label="Voices"></div>
+</div>
 
 <div class="imgsheet hide" id="imgSheet">
   <div class="sheethead">
@@ -856,11 +902,125 @@
           o.value = i; o.textContent = v.name + ' (' + v.lang + ')';
           voiceEl.appendChild(o);
         });
+        if (voiceBtn) voiceLabel();
       };
       load();
       speechSynthesis.onvoiceschanged = load;   // getVoices() is empty on first call
     }
   }
+
+  // ── Searchable voice picker ──────────────────────────────────
+  // The <select> stays, hidden, as the single source of truth for the chosen
+  // voice; this is only a nicer way to set it.
+  var voiceBtn = $('voiceBtn'), voicePick = $('voicePick');
+  var voiceSearch = $('voiceSearch'), voiceList = $('voiceList');
+  var vShown = [], vActive = -1;
+
+  function voiceLabel() {
+    var o = voiceEl.options[voiceEl.selectedIndex];
+    $('voiceName').textContent = o ? o.textContent : 'Voice';
+    voiceBtn.setAttribute('aria-label', 'Voice: ' + $('voiceName').textContent);
+  }
+
+  function wordsOf(t) { return t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }
+
+  function setActive(i) {
+    if (vShown[vActive]) vShown[vActive].el.classList.remove('active');
+    vActive = i;
+    if (!vShown[i]) { voiceSearch.removeAttribute('aria-activedescendant'); return; }
+    vShown[i].el.classList.add('active');
+    voiceSearch.setAttribute('aria-activedescendant', vShown[i].el.id);
+  }
+
+  // Every typed word must start a word in the voice's name, group or id, so
+  // "male" doesn't also bring up every "female".
+  function renderVoices() {
+    var want = wordsOf(voiceSearch.value), seen = {}, lastGroup = null;
+    voiceList.innerHTML = ''; vShown = []; vActive = -1;
+    Array.prototype.forEach.call(voiceEl.options, function (o) {
+      if (seen[o.value]) return;            // some voices are listed in two groups
+      seen[o.value] = true;
+      var group = o.parentNode.label || '';
+      var have = wordsOf(o.textContent + ' ' + group + ' ' + o.value +
+        (o.value.indexOf('kokoro:') === 0 ? ' free' : ''));
+      var ok = want.every(function (w) {
+        return have.some(function (h) { return h.indexOf(w) === 0; });
+      });
+      if (!ok) return;
+      if (group && group !== lastGroup) {
+        var h = document.createElement('div');
+        h.className = 'vpick-group'; h.setAttribute('role', 'presentation');
+        h.textContent = group;
+        voiceList.appendChild(h); lastGroup = group;
+      }
+      var el = document.createElement('div'), i = vShown.length;
+      el.className = 'vpick-opt'; el.id = 'vopt' + i;
+      el.setAttribute('role', 'option');
+      el.setAttribute('aria-selected', o.value === voiceEl.value ? 'true' : 'false');
+      el.textContent = o.textContent;
+      el.onmousemove = function () { if (vActive !== i) setActive(i); };
+      el.onclick = function () { pickVoice(o.value); };
+      voiceList.appendChild(el);
+      vShown.push({ el: el, value: o.value });
+    });
+    if (!vShown.length) {
+      var none = document.createElement('div');
+      none.className = 'vpick-none'; none.textContent = 'No voices match.';
+      voiceList.appendChild(none);
+    }
+    var at = 0;
+    if (!want.length) vShown.forEach(function (v, i) { if (v.value === voiceEl.value) at = i; });
+    setActive(vShown.length ? at : -1);
+    voiceList.scrollTop = 0;
+    if (at) vShown[at].el.scrollIntoView({ block: 'center' });
+  }
+
+  function openVoices() {
+    voiceSearch.value = '';
+    voicePick.classList.remove('hide');
+    voicePick.style.left = '';
+    if (window.innerWidth > 760) {
+      var x = Math.min(voiceBtn.getBoundingClientRect().left, window.innerWidth - voicePick.offsetWidth - 16);
+      voicePick.style.left = Math.max(16, x) + 'px';
+    }
+    voiceBtn.setAttribute('aria-expanded', 'true');
+    renderVoices();
+    // On touch, leave the keyboard down until the search box is tapped.
+    if (window.matchMedia('(pointer:fine)').matches) voiceSearch.focus();
+  }
+  function closeVoices(refocus) {
+    voicePick.classList.add('hide');
+    voiceBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) voiceBtn.focus();
+  }
+  function pickVoice(value) {
+    voiceEl.value = value;
+    voiceLabel();
+    closeVoices(true);
+  }
+
+  voiceBtn.onclick = function () {
+    if (voicePick.classList.contains('hide')) openVoices(); else closeVoices();
+  };
+  voiceSearch.oninput = renderVoices;
+  voicePick.onkeydown = function (e) {
+    if (e.key === 'Escape') { closeVoices(true); return; }
+    if (e.key === 'Tab') { closeVoices(true); return; }
+    if (!vShown.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((vActive + step + vShown.length) % vShown.length);
+      vShown[vActive].el.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      pickVoice(vShown[vActive].value);
+    }
+  };
+  document.addEventListener('click', function (e) {
+    if (!voicePick.contains(e.target) && !voiceBtn.contains(e.target)) closeVoices();
+  });
+  voiceLabel();
 
   // ── Split text on sentence boundaries ────────────────────────
   // Split into chunks without ever merging across a paragraph break. Each chunk
